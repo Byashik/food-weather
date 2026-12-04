@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Погода на тарелке — что приготовить сегодня</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#070a10; --card:rgba(20,25,34,.72); --card2:rgba(26,32,43,.72);
+    --text:#eef2f7; --muted:#94a3b8; --border:rgba(255,255,255,.08);
+    --radius:22px;
+    --cold:#60a5fa; --cold2:#818cf8;
+    --warm:#fbbf24; --warm2:#f97316;
+    --hot:#f87171; --hot2:#fb923c;
+    --accent:var(--warm); --accent2:var(--warm2);
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0; font-family:'Manrope',system-ui,-apple-system,sans-serif;
+    background:var(--bg); color:var(--text); min-height:100vh; overflow-x:hidden;
+  }
+
+  .bg{position:fixed; inset:0; z-index:-2; overflow:hidden; transition:background 1s ease}
+  .bg::before, .bg::after{
+    content:''; position:absolute; width:70vmax; height:70vmax; border-radius:50%;
+    filter:blur(80px); opacity:.35; transition:background 1s ease, transform 1s ease;
+  }
+  .bg::before{top:-30vmax; left:-20vmax; background:radial-gradient(circle,var(--accent),transparent 60%)}
+  .bg::after{bottom:-30vmax; right:-20vmax; background:radial-gradient(circle,var(--accent2),transparent 60%)}
+
+  .particles{position:fixed; inset:0; z-index:-1; pointer-events:none; overflow:hidden}
+  .snow{position:absolute; top:-10px; color:#dbeafe; opacity:.85; animation:fall linear infinite}
+  @keyframes fall{to{transform:translateY(110vh) rotate(360deg)}}
+  .sun{position:absolute; top:8vh; right:8vw; width:140px; height:140px; border-radius:50%;
+    background:radial-gradient(circle,#fff7cc,#fbbf24 60%,transparent 70%);
+    filter:blur(4px); animation:pulse 6s ease-in-out infinite}
+  @keyframes pulse{50%{transform:scale(1.08); opacity:.85}}
+  .heat{position:absolute; bottom:0; left:0; right:0; height:45vh;
+    background:linear-gradient(to top, rgba(248,113,113,.18), transparent);
+    animation:shimmer 4s ease-in-out infinite}
+  @keyframes shimmer{50%{opacity:.6}}
+
+  header{padding:56px 20px 28px; text-align:center; position:relative}
+  .badge{display:inline-block; font-size:12px; letter-spacing:1.5px; text-transform:uppercase;
+    color:var(--muted); border:1px solid var(--border); padding:6px 14px; border-radius:100px;
+    margin-bottom:18px; background:rgba(255,255,255,.02); backdrop-filter:blur(10px)}
+  h1{margin:0 0 12px; font-size:clamp(28px,4.2vw,46px); font-weight:800; letter-spacing:-1px; line-height:1.1}
+  h1 .grad{background:linear-gradient(90deg,var(--cold),var(--warm),var(--hot));-webkit-background-clip:text;background-clip:text;color:transparent}
+  .sub{color:var(--muted); font-size:16px; max-width:640px; margin:0 auto; line-height:1.6}
+
+  main{max-width:1080px; margin:0 auto; padding:0 20px 80px; position:relative}
+
+  .panel{
+    background:var(--card); border:1px solid var(--border); border-radius:var(--radius);
+    padding:28px; display:grid; gap:22px;
+    backdrop-filter:blur(20px); -webkit-backdrop-filter:blur(20px);
+    box-shadow:0 24px 60px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.06);
+    margin-top:10px;
+  }
+  .panel h2{margin:0 0 6px; font-size:20px; font-weight:700}
+  .panel p{margin:0; color:var(--muted); font-size:14px}
+
+  .weather-buttons{display:grid; gap:14px; grid-template-columns:repeat(auto-fit,minmax(190px,1fr))}
+  .wbtn{
+    padding:22px 16px; border-radius:18px; border:1px solid var(--border);
+    background:rgba(255,255,255,.03); color:var(--text); font-family:inherit;
+    font-size:16px; font-weight:700; cursor:pointer; text-align:center;
+    transition:all .25s cubic-bezier(.4,0,.2,1); position:relative; overflow:hidden;
+  }
+  .wbtn::after{content:''; position:absolute; inset:0; background:linear-gradient(135deg,transparent,rgba(255,255,255,.06)); opacity:0; transition:opacity .3s}
+  .wbtn:hover{transform:translateY(-3px); background:rgba(255,255,255,.06)}
+  .wbtn:hover::after{opacity:1}
+  .wbtn .emoji{display:block; font-size:34px; margin-bottom:10px; transition:transform .3s}
+  .wbtn:hover .emoji{transform:scale(1.15) rotate(-6deg)}
+  .wbtn small{display:block; color:var(--muted); font-weight:500; font-size:13px; margin-top:4px}
+  .wbtn.active{background:rgba(255,255,255,.08)}
+  .wbtn.cold.active{border-color:var(--cold); box-shadow:0 0 0 3px rgba(96,165,250,.18), 0 10px 30px rgba(96,165,250,.15)}
+  .wbtn.warm.active{border-color:var(--warm); box-shadow:0 0 0 3px rgba(251,191,36,.18), 0 10px 30px rgba(251,191,36,.15)}
+  .wbtn.hot.active{border-color:var(--hot);  box-shadow:0 0 0 3px rgba(248,113,113,.18), 0 10px 30px rgba(248,113,113,.15)}
+
+  .slider-block{margin-top:4px}
+  .slider-block label{font-size:12px; color:var(--muted); text-transform:uppercase; letter-spacing:.8px; font-weight:700; display:block; margin-bottom:14px}
+  input[type=range]{
+    width:100%; -webkit-appearance:none; appearance:none; height:10px; border-radius:10px;
+    background:linear-gradient(90deg,var(--cold),var(--warm),var(--hot)); outline:none;
+    box-shadow:inset 0 1px 3px rgba(0,0,0,.4);
+  }
+  input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none; appearance:none; width:28px; height:28px; border-radius:50%;
+    background:#fff; border:5px solid var(--accent); cursor:pointer;
+    box-shadow:0 4px 16px rgba(0,0,0,.5), 0 0 0 4px rgba(255,255,255,.1);
+    transition:transform .15s;
+  }
+  input[type=range]::-webkit-slider-thumb:hover{transform:scale(1.1)}
+  input[type=range]::-moz-range-thumb{
+    width:28px; height:28px; border-radius:50%; background:#fff; border:5px solid var(--accent);
+    cursor:pointer; box-shadow:0 4px 16px rgba(0,0,0,.5);
+  }
+  .temp-display{text-align:center; margin:18px 0 4px; font-size:clamp(40px,6vw,56px); font-weight:800; letter-spacing:-2px}
+  .temp-display small{font-size:15px; color:var(--muted); font-weight:500; letter-spacing:0; margin-left:8px}
+
+  .btn-row{display:flex; gap:12px; flex-wrap:wrap}
+  .btn{
+    flex:1; min-width:200px; padding:18px; border:0; border-radius:16px; cursor:pointer; font-family:inherit;
+    font-size:16px; font-weight:800; color:#04140e; letter-spacing:.3px;
+    background:linear-gradient(90deg,var(--accent),var(--accent2));
+    transition:transform .1s ease, filter .25s, box-shadow .25s;
+    box-shadow:0 10px 30px -8px var(--accent);
+  }
+  .btn:hover{filter:brightness(1.1); box-shadow:0 16px 40px -8px var(--accent)}
+  .btn:active{transform:scale(.98)}
+  .btn.ghost{
+    background:rgba(255,255,255,.05); color:var(--text); box-shadow:none;
+    border:1px solid var(--border); flex:0 0 auto; min-width:auto;
+  }
+  .btn.ghost:hover{background:rgba(255,255,255,.09); box-shadow:none}
+
+  .result-head{text-align:center; margin:48px 0 22px; animation:fadeUp .5s ease both}
+  .result-head h2{font-size:clamp(22px,3vw,30px); font-weight:800; margin:0 0 6px; letter-spacing:-.5px}
+  .result-head p{color:var(--muted); font-size:15px; margin:0}
+  @keyframes fadeUp{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+
+  .meals{display:grid; gap:20px; grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
+  .meal{
+    background:var(--card2); border:1px solid var(--border); border-radius:var(--radius);
+    padding:24px; position:relative; overflow:hidden;
+    backdrop-filter:blur(20px); -webkit-backdrop-filter:blur(20px);
+    animation:pop .45s cubic-bezier(.4,0,.2,1) both;
+    transition:transform .3s, border-color .3s, box-shadow .3s;
+  }
+  .meal:hover{transform:translateY(-4px); box-shadow:0 20px 50px rgba(0,0,0,.4)}
+  .meal::before{
+    content:''; position:absolute; top:0; left:0; right:0; height:3px;
+    background:linear-gradient(90deg,var(--accent),var(--accent2));
+  }
+  .meal:nth-child(1){animation-delay:.05s}
+  .meal:nth-child(2){animation-delay:.12s}
+  .meal:nth-child(3){animation-delay:.19s}
+  .meal:nth-child(4){animation-delay:.26s}
+  @keyframes pop{from{opacity:0;transform:translateY(20px) scale(.97)}to{opacity:1;transform:none}}
+
+  .meal h3{margin:0 0 14px; font-size:17px; font-weight:800; display:flex; justify-content:space-between; align-items:center; gap:10px}
+  .meal h3 .left{display:flex; align-items:center; gap:8px}
+  .meal h3 .emoji{font-size:22px}
+  .meal h3 .kcal{
+    font-size:11px; font-weight:700; color:var(--accent);
+    background:color-mix(in srgb, var(--accent) 14%, transparent);
+    padding:5px 11px; border-radius:100px; white-space:nowrap; letter-spacing:.3px;
+  }
+  .meal .dish-name{font-size:16px; font-weight:700; line-height:1.4; margin:0 0 6px}
+  .meal .desc{color:var(--muted); font-size:13.5px; line-height:1.55; margin:0}
+  .tags{display:flex; gap:6px; flex-wrap:wrap; margin-top:14px}
+  .tag{font-size:11px; font-weight:600; padding:5px 10px; border-radius:100px;
+    background:rgba(255,255,255,.04); border:1px solid var(--border); color:var(--muted)}
+
+  .note{
+    margin-top:22px; padding:18px 22px; border-radius:16px; font-size:14.5px; line-height:1.5;
+    background:color-mix(in srgb, var(--accent) 8%, transparent);
+    border:1px solid color-mix(in srgb, var(--accent) 22%, transparent);
+    color:color-mix(in srgb, var(--accent) 60%, white);
+    animation:fadeUp .6s ease both; animation-delay:.3s; text-align:center;
+  }
+
+  footer{text-align:center; color:var(--muted); font-size:12px; padding:34px 20px;
+    border-top:1px solid var(--border); margin-top:20px; position:relative}
+
+  ::-webkit-scrollbar{width:10px}
+  ::-webkit-scrollbar-track{background:transparent}
+  ::-webkit-scrollbar-thumb{background:rgba(255,255,255,.1); border-radius:10px}
+  ::-webkit-scrollbar-thumb:hover{background:rgba(255,255,255,.2)}
+
+  @media (max-width:600px){
+    header{padding:40px 16px 20px}
+    .panel{padding:22px}
+    .temp-display{font-size:44px}
+  }
+</style>
+</head>
+<body>
+
+<div class="bg" id="bg"></div>
+<div class="particles" id="particles"></div>
+
+<header>
+  <div class="badge">🌦️ Еда по погоде</div>
+  <h1>Погода на <span class="grad">тарелке</span></h1>
+  <p class="sub">Что приготовить сегодня, если за окном холодно, тепло или жарко. Выбери температуру — получи меню под погоду.</p>
+</header>
+
+<main>
+  <section class="panel">
+    <div>
+      <h2>Какая сегодня погода?</h2>
+      <p>Выбери кнопку или подвинь ползунок — меню обновится под температуру</p>
+    </div>
+
+    <div class="weather-buttons">
+      <button class="wbtn cold" data-temp="-10">
+        <span class="emoji">❄️</span>Холодно
+        <small>−10 °C</small>
+      </button>
+      <button class="wbtn warm" data-temp="15">
+        <span class="emoji">🌤️</span>Тепло
+        <small>+15 °C</small>
+      </button>
+      <button class="wbtn hot" data-temp="30">
+        <span class="emoji">🔥</span>Жарко
+        <small>+30 °C</small>
+      </button>
+    </div>
+
+    <div class="slider-block">
+      <label for="temp">Или выставь точную температуру</label>
+      <input id="temp" type="range" min="-30" max="40" value="15" step="1" />
+      <div class="temp-display" id="tempDisplay">+15 °C <small>— тепло</small></div>
+    </div>
+
+    <div class="btn-row">
+      <button class="btn" id="generate">🍲 Подобрать блюда</button>
+      <button class="btn ghost" id="reroll" title="Другой вариант">🔀 Другой вариант</button>
+    </div>
+  </section>
+
+  <div id="result"></div>
+</main>
+
+<footer>MVP хакатона · Тема «Еда» · Еда по погоде</footer>
+
+<script>
+/* ============================================================
+   БАЗА БЛЮД — по 10+ вариантов на каждый приём пищи
+   ============================================================ */
+const DB = {
+  cold: {
+    title: "Согревающие блюда",
+    subtitle: "Для морозных дней — горячее, сытное, с пряностями",
+    accent: "#60a5fa", accent2: "#818cf8",
+    pools: {
+      breakfast: [
+        {name:"Овсянка на молоке с корицей и мёдом", kcal:340, tags:["согревает","клетчатка"], desc:"Тёплая каша с корицей — идеальный старт в мороз."},
+        {name:"Пшённая каша с тыквой и сливочным маслом", kcal:360, tags:["согревает","витамины"], desc:"Тыква даёт сладость и витамины, каша согревает."},
+        {name:"Омлет с беконом и сыром", kcal:420, tags:["белок","сытно"], desc:"Плотный белковый завтрак на морозное утро."},
+        {name:"Сырники со сгущёнкой и чаем", kcal:450, tags:["уютно","творог"], desc:"Тёплые сырники — маленький праздник в холод."},
+        {name:"Гречневая каша с молоком и маслом", kcal:350, tags:["клетчатка","согревает"], desc:"Простая, но очень согревающая каша."},
+        {name:"Тост с авокадо, яйцом пашот и шпинатом", kcal:380, tags:["белок","полезно"], desc:"Современный завтрак — сытно и полезно."},
+        {name:"Блины с творогом и ягодами", kcal:440, tags:["уютно","углеводы"], desc:"Тёплые блины — классика зимнего утра."},
+        {name:"Яичница-глазунья с помидорами и тостом", kcal:330, tags:["белок","быстро"], desc:"Горячая яичница согревает за 5 минут."},
+        {name:"Рисовая каша на молоке с изюмом", kcal:360, tags:["согревает","энергия"], desc:"Сладкая тёплая каша для заряда энергии."},
+        {name:"Овсяноблин с сыром и зеленью", kcal:300, tags:["пп","согревает"], desc:"Белково-овсяный блин — сытно и легко."},
+        {name:"Какао с маршмеллоу и тостом с джемом", kcal:400, tags:["уютно","сладко"], desc:"Тёплое какао — уют в чашке."},
+      ],
+      lunch: [
+        {name:"Борщ с говядиной и сметаной", kcal:420, tags:["горячее","сытно"], desc:"Наваристый борщ согревает изнутри и даёт энергию."},
+        {name:"Щи из свежей капусты с курицей", kcal:380, tags:["горячее","лёгкое"], desc:"Щи — классика русской зимней кухни."},
+        {name:"Солянка мясная сборная", kcal:480, tags:["сытно","насыщенно"], desc:"Сытный суп с копчёностями и оливками."},
+        {name:"Куриная грудка с гречкой и грибами", kcal:520, tags:["белок","согревает"], desc:"Белковый обед, который держит сытость часами."},
+        {name:"Пельмени со сметаной и зеленью", kcal:560, tags:["сытно","традиция"], desc:"Горячие пельмени — идеально в мороз."},
+        {name:"Плов с говядиной и морковью", kcal:620, tags:["сытно","энергия"], desc:"Ароматный плов согревает и насыщает."},
+        {name:"Котлеты по-киевски с картофельным пюре", kcal:600, tags:["сытно","белок"], desc:"Сытный обед для самых холодных дней."},
+        {name:"Грибной суп-пюре с гренками", kcal:360, tags:["горячее","уютно"], desc:"Кремовый суп согревает и радует."},
+        {name:"Тушёная говядина с картофелем и овощами", kcal:580, tags:["сытно","белок"], desc:"Мясо, тушёное с овощами — сытное горячее."},
+        {name:"Рыбный суп с лососем и картофелем", kcal:420, tags:["горячее","омега-3"], desc:"Насыщенный рыбный бульон согревает."},
+        {name:"Макароны с мясным соусом болоньезе", kcal:600, tags:["сытно","углеводы"], desc:"Паста с мясом — согревающий обед."},
+        {name:"Куриный суп с домашней лапшой", kcal:340, tags:["лёгкое","согревает"], desc:"Прозрачный бульон с лапшой — как у бабушки."},
+      ],
+      dinner: [
+        {name:"Запечённая курица с картофелем и розмарином", kcal:560, tags:["белок","сытно"], desc:"Сытное горячее блюдо для холодного вечера."},
+        {name:"Свинина, запечённая с овощами", kcal:600, tags:["сытно","белок"], desc:"Мясо с овощами — уютный ужин."},
+        {name:"Рыба, запечённая в фольге с лимоном", kcal:420, tags:["лёгкое","омега-3"], desc:"Сочная рыба с лимоном — согревающий ужин."},
+        {name:"Жаркое из говядины с картофелем", kcal:620, tags:["сытно","традиция"], desc:"Наваристое жаркое — сытный ужин."},
+        {name:"Курица-гриль с овощами на гриле", kcal:480, tags:["белок","полезно"], desc:"Сочная курица с овощами — сытно и легко."},
+        {name:"Голубцы с мясом и рисом в томатном соусе", kcal:520, tags:["сытно","традиция"], desc:"Домашние голубцы — тёплый уютный ужин."},
+        {name:"Картофельная запеканка с фаршем", kcal:580, tags:["сытно","уютно"], desc:"Слои картофеля и мяса — сытный ужин."},
+        {name:"Плов с курицей и барбарисом", kcal:560, tags:["сытно","энергия"], desc:"Ароматный плов согреет зимним вечером."},
+        {name:"Тефтели в томатном соусе с рисом", kcal:520, tags:["сытно","белок"], desc:"Тефтели с рисом — уютно и сытно."},
+        {name:"Гречка с тушёной курицей и луком", kcal:480, tags:["белок","согревает"], desc:"Простой и очень согревающий ужин."},
+        {name:"Котлеты домашние с пюре и подливой", kcal:600, tags:["сытно","традиция"], desc:"Котлеты с пюре — классика сытного ужина."},
+        {name:"Овощное рагу с фасолью и грибами", kcal:380, tags:["лёгкое","растительное"], desc:"Тёплое рагу — согревает и не перегружает."},
+      ],
+      drink: [
+        {name:"Горячий чай с имбирём и лимоном", kcal:40, tags:["иммунитет","согревает"], desc:"Имбирь и лимон помогают согреться и поддержать иммунитет."},
+        {name:"Какао на молоке с корицей", kcal:180, tags:["уютно","согревает"], desc:"Тёплое какао с корицей — уют в чашке."},
+        {name:"Глинтвейн безалкогольный с пряностями", kcal:90, tags:["пряности","согревает"], desc:"Пряный горячий напиток без алкоголя."},
+        {name:"Чай с малиной и мёдом", kcal:50, tags:["иммунитет","витамины"], desc:"Малиновый чай — тёплая поддержка иммунитета."},
+        {name:"Горячий шоколад с маршмеллоу", kcal:250, tags:["сладко","уютно"], desc:"Густой горячий шоколад для уютного вечера."},
+        {name:"Травяной чай с чабрецом и мятой", kcal:5, tags:["лёгкое","успокаивает"], desc:"Успокаивающий травяной чай."},
+        {name:"Молоко с мёдом и корицей", kcal:120, tags:["уютно","сон"], desc:"Тёплое молоко с мёдом — помогает уснуть."},
+      ]
+    }
+  },
+
+  warm: {
+    title: "Сбалансированные блюда",
+    subtitle: "Для комфортной погоды — привычная еда без крайностей",
+    accent: "#fbbf24", accent2: "#f97316",
+    pools: {
+      breakfast: [
+        {name:"Омлет с овощами и тостом", kcal:320, tags:["белок","лёгкое"], desc:"Быстрый и сытный завтрак для обычного дня."},
+        {name:"Сырники с ягодами и сметаной", kcal:400, tags:["творог","вкусно"], desc:"Нежные сырники с ягодами."},
+        {name:"Греческий йогурт с гранолой и мёдом", kcal:280, tags:["пп","лёгкое"], desc:"Лёгкий йогурт с хрустящей гранолой."},
+        {name:"Тост с авокадо и яйцом", kcal:350, tags:["пп","белок"], desc:"Современный завтрак с полезными жирами."},
+        {name:"Овсянка с бананом и орехами", kcal:340, tags:["клетчатка","энергия"], desc:"Сытная каша с фруктами и орехами."},
+        {name:"Бутерброд с сыром и помидором", kcal:280, tags:["быстро","вкусно"], desc:"Быстрый и вкусный завтрак на бегу."},
+        {name:"Оладьи с яблоком и корицей", kcal:380, tags:["сладко","уютно"], desc:"Пышные оладьи с яблоком."},
+        {name:"Яичница с беконом и зеленью", kcal:400, tags:["белок","сытно"], desc:"Классический сытный завтрак."},
+        {name:"Творог с зеленью и редисом", kcal:220, tags:["пп","лёгкое"], desc:"Лёгкий и свежий творожный завтрак."},
+        {name:"Каша из киноа с ягодами", kcal:300, tags:["пп","суперфуд"], desc:"Киноа с ягодами — модно и полезно."},
+        {name:"Вафли с ягодами и сиропом", kcal:420, tags:["сладко","уютно"], desc:"Хрустящие вафли — маленькая радость."},
+      ],
+      lunch: [
+        {name:"Куриная грудка с рисом и салатом", kcal:520, tags:["белок","баланс"], desc:"Классический обед: белок, углеводы и овощи."},
+        {name:"Салат с тунцом, огурцом и фетой", kcal:380, tags:["лёгкое","белок"], desc:"Свежий салат с белком — сбалансированный обед."},
+        {name:"Куриный суп с лапшой и зеленью", kcal:340, tags:["лёгкое","согревает"], desc:"Домашний бульон с лапшой — лёгкий обед."},
+        {name:"Паста карбонара с беконом", kcal:600, tags:["сытно","итальянское"], desc:"Классическая паста с беконом и пармезаном."},
+        {name:"Плов с курицей и морковью", kcal:580, tags:["сытно","энергия"], desc:"Ароматный плов с курицей."},
+        {name:"Гречка с грибами и луком", kcal:400, tags:["растительное","клетчатка"], desc:"Простой и вкусный обед из гречки."},
+        {name:"Котлета с пюре и салатом из свежих овощей", kcal:520, tags:["сытно","традиция"], desc:"Домашняя котлета с гарниром."},
+        {name:"Салат «Цезарь» с курицей", kcal:460, tags:["белок","популярное"], desc:"Классический «Цезарь» — сытно и вкусно."},
+        {name:"Рыба на пару с рисом и овощами", kcal:440, tags:["пп","лёгкое"], desc:"Лёгкая рыба с рисом и овощами."},
+        {name:"Борщ с говядиной и сметаной", kcal:420, tags:["горячее","сытно"], desc:"Классический борщ — сытный обед."},
+        {name:"Овощное рагу с картофелем и фасолью", kcal:380, tags:["растительное","лёгкое"], desc:"Сытное рагу из овощей и фасоли."},
+        {name:"Шаурма домашняя с курицей", kcal:520, tags:["сытно","быстро"], desc:"Домашняя шаурма — быстро и вкусно."},
+      ],
+      dinner: [
+        {name:"Паста с томатами и базиликом", kcal:480, tags:["углеводы","вкусно"], desc:"Лёгкая паста для тёплого вечера."},
+        {name:"Куриная грудка на гриле с овощами", kcal:420, tags:["белок","пп"], desc:"Сочная грудка с овощами — лёгкий ужин."},
+        {name:"Запечённая рыба с картофелем", kcal:460, tags:["омега-3","лёгкое"], desc:"Рыба с картофелем — сытный и полезный ужин."},
+        {name:"Овощной салат с авокадо и креветками", kcal:360, tags:["лёгкое","белок"], desc:"Свежий салат с креветками — лёгкий ужин."},
+        {name:"Куриные котлеты с гречкой", kcal:480, tags:["белок","баланс"], desc:"Домашние котлеты с гречкой."},
+        {name:"Омлет с овощами и сыром", kcal:340, tags:["лёгкое","белок"], desc:"Лёгкий ужин из омлета с овощами."},
+        {name:"Тушёные овощи с курицей", kcal:440, tags:["белок","овощи"], desc:"Овощи, тушёные с курицей."},
+        {name:"Стейк из говядины с овощами гриль", kcal:540, tags:["белок","сытно"], desc:"Сочный стейк с овощами гриль."},
+        {name:"Ризотто с грибами и пармезаном", kcal:520, tags:["итальянское","сытно"], desc:"Кремовое ризотто с грибами."},
+        {name:"Рыбные котлеты с картофельным пюре", kcal:480, tags:["белок","традиция"], desc:"Домашние рыбные котлеты с пюре."},
+        {name:"Салат с курицей, авокадо и шпинатом", kcal:400, tags:["лёгкое","пп"], desc:"Свежий салат с курицей и авокадо."},
+        {name:"Пицца домашняя с овощами и сыром", kcal:600, tags:["сытно","уютно"], desc:"Домашняя пицца — вкусный ужин."},
+      ],
+      drink: [
+        {name:"Зелёный чай с мятой", kcal:5, tags:["лёгкость","тонус"], desc:"Освежающий напиток для ясной головы."},
+        {name:"Компот из сухофруктов", kcal:80, tags:["традиция","витамины"], desc:"Домашний компот — вкусно и полезно."},
+        {name:"Смузи из яблока и шпината", kcal:90, tags:["пп","витамины"], desc:"Зелёный смузи для бодрости."},
+        {name:"Чай с молоком", kcal:60, tags:["уютно","лёгкое"], desc:"Мягкий чай с молоком."},
+        {name:"Морс клюквенный", kcal:70, tags:["витамины","освежает"], desc:"Кисленький морс — витамин С."},
+        {name:"Лимонад с лимоном и мятой", kcal:60, tags:["освежает","лёгкое"], desc:"Домашний лимонад."},
+        {name:"Кофе с молоком", kcal:80, tags:["тонус","быстро"], desc:"Классический кофе с молоком."},
+      ]
+    }
+  },
+
+  hot: {
+    title: "Освежающие блюда",
+    subtitle: "Для жарких дней — лёгкое, прохладное, сочное",
+    accent: "#f87171", accent2: "#fb923c",
+    pools: {
+      breakfast: [
+        {name:"Греческий йогурт с ягодами и мюсли", kcal:280, tags:["прохладно","лёгкое"], desc:"Прохладный завтрак без готовки — идеален в жару."},
+        {name:"Смузи-боул с бананом и клубникой", kcal:260, tags:["прохладно","витамины"], desc:"Холодный смузи-боул — освежает и питает."},
+        {name:"Овсянка на воде с ягодами (холодная)", kcal:280, tags:["пп","лёгкое"], desc:"Холодная овсянка с ягодами — без плиты."},
+        {name:"Тост с творожным сыром и огурцом", kcal:220, tags:["лёгкое","быстро"], desc:"Лёгкий и свежий бутерброд."},
+        {name:"Фруктовый салат с йогуртом", kcal:200, tags:["прохладно","витамины"], desc:"Свежие фрукты с йогуртом — идеален в жару."},
+        {name:"Сырники с холодным йогуртом", kcal:380, tags:["творог","прохладно"], desc:"Сырники с холодным йогуртом."},
+        {name:"Чиа-пудинг с ягодами", kcal:240, tags:["пп","суперфуд"], desc:"Холодный чиа-пудинг — модно и полезно."},
+        {name:"Холодный суп из йогурта с огурцом", kcal:180, tags:["прохладно","лёгкое"], desc:"Освежающий холодный суп."},
+        {name:"Кефир с зеленью и огурцом", kcal:150, tags:["прохладно","пп"], desc:"Освежающий кефирный напиток-завтрак."},
+        {name:"Йогурт с мёдом и орехами", kcal:260, tags:["лёгкое","полезно"], desc:"Лёгкий йогурт с мёдом и орехами."},
+        {name:"Бутерброд с рикоттой и томатами", kcal:260, tags:["лёгкое","итальянское"], desc:"Свежий бутерброд с рикоттой."},
+      ],
+      lunch: [
+        {name:"Салат с тунцом, огурцом и фетой", kcal:380, tags:["лёгкое","белок"], desc:"Свежий салат вместо тяжёлого горячего."},
+        {name:"Окрошка на кефире с колбасой", kcal:300, tags:["прохладно","традиция"], desc:"Классическая холодная окрошка спасает в жару."},
+        {name:"Свекольник холодный со сметаной", kcal:260, tags:["прохладно","витамины"], desc:"Холодный свекольник — вкусно и освежает."},
+        {name:"Салат «Греческий» с фетой и оливками", kcal:320, tags:["лёгкое","средиземноморское"], desc:"Свежий греческий салат."},
+        {name:"Куриный салат с авокадо и зеленью", kcal:360, tags:["белок","лёгкое"], desc:"Сытный, но лёгкий салат с курицей."},
+        {name:"Гаспачо холодный", kcal:180, tags:["прохладно","испанское"], desc:"Холодный томатный суп — освежает."},
+        {name:"Салат с креветками и рукколой", kcal:340, tags:["белок","лёгкое"], desc:"Лёгкий салат с креветками."},
+        {name:"Роллы с лососем и огурцом", kcal:380, tags:["прохладно","рыба"], desc:"Лёгкие роллы — идеально в жару."},
+        {name:"Салат «Цезарь» с курицей", kcal:460, tags:["белок","популярное"], desc:"Сытный, но не тяжёлый «Цезарь»."},
+        {name:"Холодный суп из авокадо", kcal:260, tags:["прохладно","пп"], desc:"Крем-суп из авокадо — необычно и освежает."},
+        {name:"Салат с моцареллой и томатами", kcal:340, tags:["лёгкое","итальянское"], desc:"Капрезе — свежий итальянский салат."},
+        {name:"Боул с рисом, тунцом и овощами", kcal:420, tags:["баланс","поке"], desc:"Поке-боул — сытно, но не тяжело."},
+      ],
+      dinner: [
+        {name:"Окрошка на кефире", kcal:260, tags:["прохладно","традиция"], desc:"Классическая холодная окрошка спасает в жару."},
+        {name:"Салат с креветками, авокадо и лаймом", kcal:340, tags:["лёгкое","белок"], desc:"Освежающий салат с креветками и лаймом."},
+        {name:"Рыба на пару с овощами", kcal:360, tags:["пп","лёгкое"], desc:"Лёгкая рыба с овощами — идеально вечером."},
+        {name:"Холодный суп из огурцов и йогурта", kcal:200, tags:["прохладно","лёгкое"], desc:"Освежающий холодный суп."},
+        {name:"Салат «Нисуаз» с тунцом", kcal:400, tags:["белок","французское"], desc:"Французский салат с тунцом."},
+        {name:"Куриная грудка на гриле с овощами", kcal:420, tags:["белок","пп"], desc:"Лёгкий ужин с грудки и овощей."},
+        {name:"Овощной салат с фетой и арбузом", kcal:280, tags:["прохладно","необычно"], desc:"Освежающий салат с арбузом и фетой."},
+        {name:"Салат с тунцом, огурцом и фетой", kcal:380, tags:["лёгкое","белок"], desc:"Свежий салат с белком на ужин."},
+        {name:"Шашлык из курицы с овощами", kcal:480, tags:["белок","гриль"], desc:"Лёгкий шашлык на ужин."},
+        {name:"Овощи на гриле с сыром халуми", kcal:360, tags:["лёгкое","вегетарианское"], desc:"Овощи на гриле с солёным сыром."},
+        {name:"Поке с лососем и рисом", kcal:440, tags:["рыба","поке"], desc:"Поке-боул с лососем — лёгкий ужин."},
+        {name:"Холодный томатный суп с базиликом", kcal:180, tags:["прохладно","лёгкое"], desc:"Освежающий томатный суп."},
+      ],
+      drink: [
+        {name:"Домашний лимонад с мятой и лаймом", kcal:60, tags:["освежает","витамин C"], desc:"Освежает и восполняет жидкость."},
+        {name:"Холодный чай с персиком", kcal:50, tags:["прохладно","вкусно"], desc:"Холодный чай с персиком — идеален в жару."},
+        {name:"Морс из клюквы", kcal:70, tags:["витамины","освежает"], desc:"Кисленький морс освежает."},
+        {name:"Кефир холодный", kcal:80, tags:["прохладно","пп"], desc:"Холодный кефир восполняет жидкость."},
+        {name:"Смузи из арбуза и мяты", kcal:90, tags:["прохладно","витамины"], desc:"Арбузный смузи — самое летнее."},
+        {name:"Айс-латте", kcal:100, tags:["тонус","прохладно"], desc:"Холодный кофе с молоком."},
+        {name:"Вода с лимоном и огурцом", kcal:5, tags:["прохладно","лёгкое"], desc:"Освежающая вода с лимоном."},
+      ]
+    }
+  }
+};
+
+const MEAL_META = {
+  breakfast: { title: "Завтрак", emoji: "🌅" },
+  lunch:     { title: "Обед",    emoji: "☀️" },
+  dinner:    { title: "Ужин",    emoji: "🌙" },
+  drink:     { title: "Напиток", emoji: "🥤" },
+};
+
+function modeByTemp(t){ return t <= 0 ? "cold" : t <= 22 ? "warm" : "hot"; }
+function modeLabel(t){ return t <= 0 ? "холодно" : t <= 22 ? "тепло" : "жарко"; }
+
+/* ============ Погодные эффекты ============ */
+const particles = document.getElementById("particles");
+let currentParticleMode = "";
+
+function setParticles(mode){
+  if (mode === currentParticleMode) return;
+  currentParticleMode = mode;
+  particles.innerHTML = "";
+
+  if (mode === "cold"){
+    for (let i = 0; i < 40; i++){
+      const s = document.createElement("div");
+      s.className = "snow";
+      s.textContent = "❄";
+      s.style.left = Math.random()*100 + "vw";
+      s.style.fontSize = (8 + Math.random()*14) + "px";
+      s.style.animationDuration = (6 + Math.random()*8) + "s";
+      s.style.animationDelay = (-Math.random()*10) + "s";
+      s.style.opacity = .3 + Math.random()*.6;
+      particles.appendChild(s);
+    }
+  } else if (mode === "warm"){
+    const sun = document.createElement("div");
+    sun.className = "sun";
+    particles.appendChild(sun);
+  } else {
+    const heat = document.createElement("div");
+    heat.className = "heat";
+    particles.appendChild(heat);
+  }
+}
+
+/* ============ Выбор случайного блюда ============ */
+const rnd = arr => arr[Math.floor(Math.random() * arr.length)];
+
+function pickMenu(mode){
+  const pools = DB[mode].pools;
+  return {
+    breakfast: rnd(pools.breakfast),
+    lunch:     rnd(pools.lunch),
+    dinner:    rnd(pools.dinner),
+    drink:     rnd(pools.drink),
+  };
+}
+
+/* ============ Рендер ============ */
+function render(t, forceNew = false){
+  const mode = modeByTemp(t);
+  const data = DB[mode];
+
+  const root = document.documentElement;
+  root.style.setProperty("--accent", data.accent);
+  root.style.setProperty("--accent2", data.accent2);
+  root.style.setProperty("--warm", data.accent);
+  root.style.setProperty("--warm2", data.accent2);
+
+  setParticles(mode);
+
+  const menu = pickMenu(mode);
+
+  const result = document.getElementById("result");
+  result.innerHTML = `
+    <div class="result-head">
+      <h2>${data.title}</h2>
+      <p>${data.subtitle} · сейчас ${t > 0 ? "+" : ""}${t} °C</p>
+    </div>
+    <div class="meals">
+      ${Object.entries(MEAL_META).map(([key, meta]) => {
+        const m = menu[key];
+        return `
+          <div class="meal">
+            <h3>
+              <span class="left"><span class="emoji">${meta.emoji}</span>${meta.title}</span>
+              <span class="kcal">${m.kcal} ккал</span>
+            </h3>
+            <p class="dish-name">${m.name}</p>
+            <p class="desc">${m.desc}</p>
+            <div class="tags">${m.tags.map(tag => `<span class="tag">${tag}</span>`).join("")}</div>
+          </div>
+        `;
+      }).join("")}
+    </div>
+    <div class="note">💡 ${mode === "cold"
+      ? "В мороз добавь в еду имбирь, перец и горячие напитки — это помогает согреться."
+      : mode === "warm"
+      ? "В комфортную погоду важно соблюдать баланс белков, жиров и углеводов."
+      : "В жару пей больше воды и выбирай лёгкие блюда, чтобы не перегружать организм."}</div>
+  `;
+
+  if (forceNew){
+    result.scrollIntoView({behavior:"smooth", block:"start"});
+  }
+}
+
+/* ============ Управление ============ */
+let currentTemp = 15;
+
+document.querySelectorAll(".wbtn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".wbtn").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    currentTemp = parseInt(btn.dataset.temp, 10);
+    document.getElementById("temp").value = currentTemp;
+    document.getElementById("tempDisplay").innerHTML = `${currentTemp > 0 ? "+" : ""}${currentTemp} °C <small>— ${modeLabel(currentTemp)}</small>`;
+    render(currentTemp);
+  });
+});
+
+const tempInput = document.getElementById("temp");
+const tempDisplay = document.getElementById("tempDisplay");
+
+tempInput.addEventListener("input", () => {
+  currentTemp = parseInt(tempInput.value, 10);
+  tempDisplay.innerHTML = `${currentTemp > 0 ? "+" : ""}${currentTemp} °C <small>— ${modeLabel(currentTemp)}</small>`;
+  document.querySelectorAll(".wbtn").forEach(b => {
+    b.classList.toggle("active", parseInt(b.dataset.temp, 10) === currentTemp);
+  });
+  render(currentTemp);
+});
+
+document.getElementById("generate").addEventListener("click", () => {
+  render(currentTemp, true);
+});
+
+document.getElementById("reroll").addEventListener("click", () => {
+  render(currentTemp, true);
+});
+
+/* ============ Старт ============ */
+document.querySelector(".wbtn.warm").classList.add("active");
+render(currentTemp);
+</script>
+</body>
+</html>
